@@ -106,18 +106,18 @@ def marcar_alerta_enviado(df_novidades: pd.DataFrame) -> pd.DataFrame:
 if __name__ == "__main__":
     print("Iniciando monitoramento do DOU...")
     try:
-        df_coleta = coletar_materias_inlabs()
-        fonte = "INLabs — edição completa"
-    except Exception as erro_inlabs:
-        print(f"INLabs indisponível: {erro_inlabs}")
-        print("Usando busca atual do portal como contingência...")
+        df_coleta = coletar_materias_dou(TERMOS_BUSCA)
+        fonte = "Busca do portal (fonte principal)"
+    except Exception as erro_portal:
+        print(f"Busca do portal indisponível: {erro_portal}")
+        print("Usando INLabs como contingência...")
         try:
-            df_coleta = coletar_materias_dou(TERMOS_BUSCA)
-            fonte = "Busca do portal (contingência)"
-        except Exception as erro_portal:
+            df_coleta = coletar_materias_inlabs()
+            fonte = "INLabs — contingência"
+        except Exception as erro_inlabs:
             raise RuntimeError(
-                f"Falha no INLabs ({erro_inlabs}) e na busca do portal ({erro_portal})."
-            ) from erro_portal
+                f"Falha na busca do portal ({erro_portal}) e no INLabs ({erro_inlabs})."
+            ) from erro_inlabs
 
     print(f"Fonte da coleta: {fonte}")
     df_historico = carregar_historico()
@@ -141,3 +141,5 @@ if __name__ == "__main__":
     print(f"Histórico total após atualização: {len(df_final)}")
     print(f"Arquivo de histórico: {CAMINHO_HISTORICO}")
     print(f"Arquivo de novidades: {CAMINHO_NOVIDADES}")
+
+
