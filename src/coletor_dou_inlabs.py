@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from urllib.parse import parse_qs, urljoin, urlparse
 import hashlib
 import re
 import zipfile
@@ -154,26 +155,47 @@ def coletar_materias_inlabs() -> pd.DataFrame:
     # procura a edição mais recente dos últimos sete dias.
     for deslocamento in range(7):
         data_tentativa = (data_inicial - timedelta(days=deslocamento)).strftime("%Y-%m-%d")
+        pagina = session.get(
+            f"{URL_BASE}index.php?p={data_tentativa}",
+            headers=headers_download,
+            timeout=TIMEOUT,
+        )
+        pagina.raise_for_status()
+        soup = BeautifulSoup(pagina.text, "html.parser")
+        zips_disponiveis: list[tuple[str, str]] = []
+        for ancora in soup.find_all("a", title="Baixar Arquivo", href=True):
+            href = ancora["href"].strip()
+            caminho = f"index.php{href}" if href.startswith("?") else href
+            url_zip = urljoin(URL_BASE, caminho)
+            parametros = parse_qs(urlparse(url_zip).query)
+            nome_zip = parametros.get("dl", [""])[0]
+            correspondencia = re.search(r"-(DO[123]E?)\.zip$", nome_zip, re.IGNORECASE)
+            if correspondencia:
+                secao = correspondencia.group(1).upper()
+                if secao in SECOES:
+                    zips_disponiveis.append((secao, url_zip))
+
+        if not zips_disponiveis:
+            print(f"Nenhum ZIP listado em {data_tentativa}; procurando a edição anterior.")
+            continue
+
         downloads_da_data = 0
         registros_da_data: list[dict] = []
-        for secao in SECOES:
-            nome_zip = f"{data_tentativa}-{secao}.zip"
-            url = f"{URL_BASE}index.php?p={data_tentativa}&dl={nome_zip}"
-            r = session.get(url, headers=headers_download, timeout=TIMEOUT)
-            if r.status_code == 404:
-                continue
+        for secao, url_zip in zips_disponiveis:
+            r = session.get(url_zip, headers=headers_download, timeout=TIMEOUT)
             r.raise_for_status()
             if not zipfile.is_zipfile(BytesIO(r.content)):
-                raise RuntimeError(f"O INLabs não retornou um ZIP válido para {secao} ({data_tentativa}).")
+                raise RuntimeError(
+                    f"O INLabs listou {secao} em {data_tentativa}, mas a resposta não era um ZIP."
+                )
             downloads_da_data += 1
             registros_da_data.extend(_parse_zip(r.content, secao))
-            print(f"{data_tentativa} {secao}: ZIP baixado")
+            print(f"{data_tentativa} {secao}: ZIP listado e baixado")
         if downloads_da_data:
             data_ref = data_tentativa
             total_downloads = downloads_da_data
             registros = registros_da_data
             break
-        print(f"Sem edição disponível em {data_tentativa}; procurando a anterior.")
 
     if not total_downloads:
         raise RuntimeError("Nenhum arquivo de edição foi disponibilizado no INLabs nos últimos sete dias.")
@@ -187,3 +209,4 @@ def coletar_materias_inlabs() -> pd.DataFrame:
 
     df = pd.DataFrame(registros)
     return df.drop_duplicates(subset=["id_inlabs"]).reset_index(drop=True)
+
