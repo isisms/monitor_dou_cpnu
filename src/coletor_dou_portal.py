@@ -333,10 +333,17 @@ def coletar_links_por_termo(page, termo: str, pausa: float = 5.0) -> list[str]:
         pass
 
     html = page.content()
-    if "request rejected" in html.lower() or "the requested url was rejected" in html.lower():
+    html_lower = html.casefold()
+    if (
+        "request rejected" in html_lower
+        or "the requested url was rejected" in html_lower
+        or "azion - default error page" in html_lower
+    ):
         suporte = re.search(r"support ID is:\s*([^<]+)", html, flags=re.IGNORECASE)
         detalhe = f" (ID de suporte: {suporte.group(1).strip()})" if suporte else ""
-        raise RuntimeError(f"O portal do DOU rejeitou a busca{detalhe}.")
+        raise RuntimeError(
+            f"O portal do DOU retornou uma página de bloqueio/erro{detalhe}."
+        )
 
     diagnostico_dir = BASE_DIR / "storage" / "debug_busca"
     diagnostico_dir.mkdir(parents=True, exist_ok=True)
@@ -462,3 +469,4 @@ if __name__ == "__main__":
     print(df_filtrado.head())
 
     salvar_resultado(df_filtrado)
+
