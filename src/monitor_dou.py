@@ -35,6 +35,8 @@ def _chaves_registros(df: pd.DataFrame) -> pd.Series:
     ids = df.get("id_inlabs", pd.Series(index=df.index, dtype="object"))
     links = df.get("link", pd.Series(index=df.index, dtype="object"))
     ids = ids.fillna("").astype(str).str.strip()
+    # CSVs antigos podem ter inferido IDs numéricos como floats (ex.: 52476420.0).
+    ids = ids.str.replace(r"\.0$", "", regex=True)
     links = links.fillna("").astype(str).str.strip()
     return ids.where(ids.ne(""), "link:" + links).astype(str)
 
@@ -141,5 +143,8 @@ if __name__ == "__main__":
     print(f"Histórico total após atualização: {len(df_final)}")
     print(f"Arquivo de histórico: {CAMINHO_HISTORICO}")
     print(f"Arquivo de novidades: {CAMINHO_NOVIDADES}")
+
+
+
 
 
