@@ -333,6 +333,10 @@ def coletar_links_por_termo(page, termo: str, pausa: float = 5.0) -> list[str]:
         pass
 
     html = page.content()
+    if "request rejected" in html.lower() or "the requested url was rejected" in html.lower():
+        suporte = re.search(r"support ID is:\s*([^<]+)", html, flags=re.IGNORECASE)
+        detalhe = f" (ID de suporte: {suporte.group(1).strip()})" if suporte else ""
+        raise RuntimeError(f"O portal do DOU rejeitou a busca{detalhe}.")
 
     diagnostico_dir = BASE_DIR / "storage" / "debug_busca"
     diagnostico_dir.mkdir(parents=True, exist_ok=True)
