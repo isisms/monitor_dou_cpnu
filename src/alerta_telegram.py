@@ -5,7 +5,7 @@ from config import TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 def enviar_mensagem_telegram(texto: str) -> dict:
-   url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
 
     payload = {
         "chat_id": TELEGRAM_CHAT_ID,
